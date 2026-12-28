@@ -26,7 +26,7 @@
 
 ### Day 3　[概念参考](https://docs.spring.io/spring-ai/reference/concepts.html)
 
-- [ ] 做工单分类，映射到 Java record，校验分类枚举和必要字段。
+- [x] 做工单分类，映射到 Java record，校验分类枚举和必要字段。[IDEA 实战步骤](day3.md)
 - **验收**　用 10 条合成工单分别统计格式正确数和分类正确数。
 
 
