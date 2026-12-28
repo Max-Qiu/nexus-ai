@@ -18,14 +18,14 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 原生 HTTP 调用会产生费用。在 IDEA 中单独运行本测试，与 {@link DayOneIT#firstChat()} 对照。
+ * 原生 HTTP 调用会产生费用。在 IDEA 中单独运行本测试，与 {@link Day01IT#firstChat()} 对照。
  * 两次生成的文本可以不同，重点对照请求参数和响应字段。
  */
 @SpringBootTest
 @ActiveProfiles("local")
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 @RequiredArgsConstructor
-class DayTwoIT {
+class Day02IT {
 
     private static final String SYSTEM = "你是电商售后客服。用中文简短回答。没有订单数据和平台规则时，请说明需要核实什么，不要承诺结果。";
     private static final String QUESTION = "我的订单还没有发货，可以取消吗？";
@@ -59,7 +59,7 @@ class DayTwoIT {
         long elapsedMs;
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             long startNanos = System.nanoTime();
-            json = DayTwoHttp.send(client, endpoint, apiKey, body, Duration.ofSeconds(30));
+            json = Day02Http.send(client, endpoint, apiKey, body, Duration.ofSeconds(30));
             elapsedMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
         }
 

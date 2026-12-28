@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 只连接本机随机端口，使用虚构凭据，不加载本地密钥。 */
-class DayTwoTimeoutTest {
+class Day02TimeoutTest {
 
     @Test
     void requestTimeout() throws IOException {
@@ -23,7 +23,7 @@ class DayTwoTimeoutTest {
         server.start();
         URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/chat/completions");
         try (HttpClient client = HttpClient.newHttpClient()) {
-            assertThatThrownBy(() -> DayTwoHttp.send(client, uri, "dummy", "{}", Duration.ofMillis(500)))
+            assertThatThrownBy(() -> Day02Http.send(client, uri, "dummy", "{}", Duration.ofMillis(500)))
                     .isInstanceOf(IOException.class).hasMessageContaining("模型请求超时")
                     .hasCauseInstanceOf(HttpTimeoutException.class);
         } finally {

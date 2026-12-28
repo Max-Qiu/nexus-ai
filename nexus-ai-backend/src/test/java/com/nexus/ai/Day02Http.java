@@ -10,9 +10,9 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 
 /** 真实调用和本地超时实验共用同一段发送逻辑。 */
-final class DayTwoHttp {
+final class Day02Http {
 
-    private DayTwoHttp() {
+    private Day02Http() {
     }
 
     static String send(HttpClient client, URI endpoint, String apiKey, String body, Duration timeout)

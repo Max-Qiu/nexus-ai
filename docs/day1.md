@@ -23,7 +23,7 @@
 
 1. 用 IDEA 打开 `nexus-ai-backend/pom.xml`，等待 Maven 导入完成，使用 JDK 25。
 2. 确认 `src/test/resources/application-local.yml` 已填写密钥。新环境可复制同目录的 `application-local.example.yml` 后填写。只分享示例文件。
-3. 打开 [DayOneIT.java](../nexus-ai-backend/src/test/java/com/nexus/ai/DayOneIT.java)，点击 `firstChat()` 左侧的运行按钮。测试通过 `@ActiveProfiles("local")` 加载本地配置，每次运行会发起一次计费请求。
+3. 打开 [Day01IT.java](../nexus-ai-backend/src/test/java/com/nexus/ai/Day01IT.java)，点击 `firstChat()` 左侧的运行按钮。测试通过 `@ActiveProfiles("local")` 加载本地配置，每次运行会发起一次计费请求。
 4. 在 IDEA 控制台查看回答、模型名称、耗时、Token 用量和结束原因。测试仅打印结果，不写入报告文件。
 
 普通 `mvn test` 和 `mvn package` 默认跳过以 IT 结尾的集成测试。在 IDEA 中运行整个测试目录可能触发真实调用。
