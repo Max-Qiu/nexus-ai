@@ -19,7 +19,7 @@
 
 ### Day 2　[入门参考](https://docs.spring.io/spring-ai/reference/get-started/quickstart.html)
 
-- [ ] 用 Java HttpClient 重放昨天的请求，再用 ChatClient 对照。
+- [x] 用 Java HttpClient 重放昨天的请求，再用 Day 1 的 `DayOneIT.firstChat()` 对照 ChatClient 的结果。[IDEA 实战步骤](day2.md)
 - **验收**　能指出消息、用量、结束原因，模拟超时并返回明确错误。
 
 
