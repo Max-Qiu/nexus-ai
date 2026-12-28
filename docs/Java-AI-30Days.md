@@ -4,15 +4,15 @@
 
 **先跑通一条业务流程**　用户询问能否取消订单 → 引用生效条款 → 查询本人订单 → 后端判断资格 → 用户确认 → 创建模拟申请。只使用虚构数据，不连接真实交易。
 
-**环境**　沿用当前 Maven 和 JDK 25，用 [Initializr](https://start.spring.io/) 生成兼容的稳定版依赖组合，提交 Maven Wrapper 与 pom.xml。只选一家支持工具调用的模型服务，密钥走环境变量并设置费用上限。没有 API 账号时可从 [Ollama](https://ollama.com/library/qwen3/tags) 小模型做对话实验，工具调用单独验证。嵌入模型另选，记录模型名、维度与版本。先用 Markdown、PostgreSQL + pgvector 和单体应用，暂缓前端和微服务拆分。
+**环境**　使用本机 Maven 和 JDK 25，用 [Initializr](https://start.spring.io/) 生成兼容的稳定版依赖组合，在 `nexus-ai-backend/` 目录下运行 Maven 命令。只选一家支持工具调用的模型服务，本地密钥保存在 Git 忽略的 `nexus-ai-backend/src/test/resources/application-local.yml` 中，并设置费用上限。没有 API 账号时可从 [Ollama](https://ollama.com/library/qwen3/tags) 小模型做对话实验，工具调用单独验证。嵌入模型另选，记录模型名、维度与版本。先用 Markdown、PostgreSQL + pgvector 和单体应用，暂缓前端和微服务拆分。
 
-**时间不足时**　保留授权、引用、检索对比、确认、幂等、回归和演示。先删本地模型对比与界面美化。每天最后把一个可复现结果提交到 Git。
+**时间不足时**　保留授权、引用、检索对比、确认、幂等、回归和演示。先删本地模型对比与界面美化。每天结束时保留一个可复现的结果，等你明确要求后再提交到 Git。
 
 ## 第 1 阶段 · 首次调用与基线
 
 ### Day 1　[入门参考](https://docs.spring.io/spring-ai/reference/get-started/quickstart.html)
 
-- [ ] 了解消息、Token 和上下文。用 Initializr 建 Maven 项目，完成第一次模型请求。
+- [x] 了解消息、Token 和上下文。用 Initializr 建 Maven 项目，完成第一次模型请求。[首次调用记录](day1.md)
 - **验收**　保存脱敏请求和回答，写下模型名、耗时和 Token 用量。
 
 

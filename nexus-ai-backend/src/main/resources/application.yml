@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: nexus-ai
+  ai:
+    deepseek:
+      chat:
+        model: deepseek-flash
+        max-tokens: 256
+        thinking:
+          type: disabled
+    retry:
+      max-attempts: 1
