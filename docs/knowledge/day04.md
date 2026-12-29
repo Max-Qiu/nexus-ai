@@ -88,12 +88,22 @@ HTTP 200 只能说明响应已成功开始。SSE 发送第一段后状态码通�
 | `WebSession` | 服务端通过 SESSION Cookie 识别匿名客户端 |
 | `ChatSession` | 每个 WebSession 独立保存各窗口最近成功的历史和正在生成的编号 |
 | `conversationId` | 在当前匿名会话内选择窗口，省略时保持单轮模式 |
-| `MessageWindowChatMemory` | 本轮的记忆工作副本，按消息数量淘汰旧内容 |
-| `MessageChatMemoryAdvisor` | 调用前补入历史并记录问题，流完成后聚合并记录助手回答 |
+| `SessionService` | 管理 Spring AI 会话和事件，本项目用独立的 `InMemorySessionRepository` 保存本轮工作副本 |
+| `SessionTurnAdvisor` | 负责整轮调用的会话准备和收尾 |
+| `SessionMemoryAdvisor` | 调用前读取历史并追加问题事件，流完成后聚合片段并追加助手回答事件 |
 
-在 [ChatService.stream](../../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatService.java) 中，通过 `ChatMemory.CONVERSATION_ID` 向 Advisor 传入当前编号。第二轮用户只发送“刚才的订单号是多少？”，模型看到的消息依次是系统指令、上一轮问题“订单号是 A001”、上一轮回答和本轮追问。
+**编号怎样传给模型调用链？** [ChatService.stream](../../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatService.java) 用 Spring AI 2.1 的 `SessionAdvisors` 组装两个 Advisor，并把当前窗口编号写入 Advisor 上下文。
 
-**为什么每轮都创建新的 ChatMemory？** Advisor 可能在模型回答前就写入用户问题。[ChatSession.turn](../../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatSession.java) 把上次成功的历史复制进本轮窗口，只有收到结束原因为 STOP 的 done 才保存新快照。这样取消或失败后，下一轮不会多出一个无人回答的问题。同一个窗口生成期间拒绝重复提交，不同窗口可以并行。
+```java
+prompt.advisors(SessionAdvisors.builder(sessions).build())
+        .advisors(SessionAdvisors.session(conversationId));
+```
+
+`session(conversationId)` 封装了 `MemoryAdvisor.CONVERSATION_ID` 参数。第二轮用户只发送“刚才的订单号是多少？”，模型看到的消息依次是系统指令、上一轮问题“订单号是 A001”、上一轮回答和本轮追问。编号无需拼入提示词。
+
+**为什么每轮都创建独立的 SessionService？** 可以类比数据库事务里的提交与回滚。Advisor 在请求模型前就写入问题，此时还不知道回答能否完成。[ChatSession.turn](../../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatSession.java) 先将上次成功的消息复制到临时仓库。收到 `done` 且结束原因为 `STOP` 后，`saveCompleteTurn` 检查是否恰好新增一条用户消息和一条助手消息，再替换当前窗口的历史。取消、异常或截断时直接丢弃工作副本。这个提交条件由应用代码实现。
+
+**为什么还需要 active 集合？** 两次并发追问可能读到同一份旧历史，后完成的一次会覆盖前一次。`active.add(conversationId)` 原子地占用当前窗口，`doFinally` 在完成、异常或取消时释放它。其他窗口仍可并行。
 
 ## 6. 上下文预算与隔离边界
 

@@ -12,9 +12,11 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.codec.ServerSentEvent;
@@ -42,6 +44,7 @@ class Day04SseTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(10);
     private static final AtomicInteger REQUESTS = new AtomicInteger();
+    private static final AtomicReference<String> LAST_ENCODING = new AtomicReference<>();
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final AtomicReference<JsonNode> LAST_MESSAGES = new AtomicReference<>();
     private static final Sinks.Empty<Void> CONTINUE = Sinks.empty();
@@ -56,9 +59,10 @@ class Day04SseTest {
             """;
     private static final String END = "data: [DONE]\n\n";
 
-    private static final DisposableServer MODEL = HttpServer.create().host("127.0.0.1").port(0)
+    private static final DisposableServer MODEL = HttpServer.create().host("127.0.0.1").port(0).compress(true)
             .route(routes -> routes.post("/chat/completions", (request, response) -> {
                 REQUESTS.incrementAndGet();
+                LAST_ENCODING.set(request.requestHeaders().get(HttpHeaders.ACCEPT_ENCODING));
                 Flux<String> frames = request.receive().aggregate().asString().flatMapMany(Day04SseTest::reply);
                 return response.header("Content-Type", "text/event-stream").send(ByteBufFlux.fromString(frames),
                         buffer -> true);
@@ -94,6 +98,10 @@ class Day04SseTest {
         JsonNode messages = JSON.readTree(body).path("messages");
         LAST_MESSAGES.set(messages);
         String question = messages.get(messages.size() - 1).path("content").asString();
+        if (question.equals("encoding-test")) {
+            // 模拟 [DONE] 已到达、HTTP 响应尚未结束的情况。
+            return Flux.just(FIRST, STOP, USAGE, END).concatWith(Mono.never());
+        }
         if (question.equals("memory-cancel")) {
             return Flux.just(FIRST).concatWith(Mono.never()).doOnCancel(TURN_CANCELLED::countDown);
         }
@@ -280,5 +288,34 @@ class Day04SseTest {
                 .assertNext(event -> assertThat(event.event()).isEqualTo("error")).expectComplete().verify(LIMIT);
         assertThat(browser.ask("order", "memory-again")).containsExactly("user:memory-A001", "assistant:您好，已记录",
                 "user:memory-again");
+    }
+
+    /** 让订单窗口停在首段，验证同一窗口拒绝重复提交，另一窗口仍能独立完成。 */
+    @Order(11)
+    @Test
+    void rejectConcurrentTurnOnlyInSameWindow() {
+        Browser browser = new Browser();
+        browser.ask("order", "memory-A001");
+        StepVerifier.create(browser.stream("order", "memory-cancel"))
+                .assertNext(event -> assertThat(event.event()).isEqualTo("delta")).then(() -> {
+                    StepVerifier.create(browser.stream("order", "memory-duplicate"))
+                            .assertNext(event -> assertThat(event.event()).isEqualTo("error")).expectComplete()
+                            .verify(LIMIT);
+                    assertThat(browser.ask("refund", "memory-refund")).containsExactly("user:memory-refund");
+                }).thenCancel().verify(LIMIT);
+    }
+
+    /** 普通 WebClient 访问同一个地址仍按默认方式协商压缩，只有 DeepSeek 流使用 identity。 */
+    @Order(12)
+    @Test
+    void disableCompressionOnlyForDeepSeekStream(@Autowired WebClient.Builder builder) {
+        StepVerifier.create(events("encoding-test")).assertNext(event -> assertThat(event.event()).isEqualTo("delta"))
+                .assertNext(event -> assertThat(event.event()).isEqualTo("done")).expectComplete().verify(LIMIT);
+        assertThat(LAST_ENCODING.get()).isEqualTo("identity");
+
+        builder.build().post().uri("http://127.0.0.1:" + MODEL.port() + "/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"messages\":[{\"content\":\"memory-control\"}]}")
+                .retrieve().toBodilessEntity().block(LIMIT);
+        assertThat(LAST_ENCODING.get()).contains("gzip");
     }
 }

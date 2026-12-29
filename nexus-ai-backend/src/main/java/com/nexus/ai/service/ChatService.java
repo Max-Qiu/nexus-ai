@@ -7,12 +7,11 @@ import com.nexus.ai.vo.ChatEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.metadata.EmptyUsage;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -43,12 +42,10 @@ public class ChatService {
                 return generate(prompt);
             }
             String conversationId = request.conversationId();
-            return history.turn(conversationId, memory -> {
-                // Advisor 在请求前补入历史，在流完成时聚合并写入助手回答。无需手动重复添加消息。
-                MessageChatMemoryAdvisor advisor = MessageChatMemoryAdvisor.builder(memory).build();
-                return generate(prompt
-                        .advisors(spec -> spec.advisors(advisor).param(ChatMemory.CONVERSATION_ID, conversationId)));
-            });
+            // 会话编号只传给 Advisor，历史和本轮问答由框架读写。
+            return history.turn(conversationId,
+                    sessions -> generate(prompt.advisors(SessionAdvisors.builder(sessions).build())
+                            .advisors(SessionAdvisors.session(conversationId))));
         }).doFinally(signal -> {
             // 取消可能来自用户主动停止，也可能来自网络断开，不能据此判断服务商已停止计费。
             if (signal == SignalType.CANCEL) {
@@ -87,12 +84,12 @@ public class ChatService {
         void accept(ChatResponse response, SynchronousSink<ChatEvent> sink) {
             // 只携带用量的响应可能没有候选结果，先提取请求级元数据。
             String name = response.getMetadata().getModel();
-            if (name != null && !name.isBlank()) {
+            if (!name.isBlank()) {
                 model = name;
             }
             // 跳过框架的空占位，保留最后一份实际用量，避免将累计统计重复相加。
             Usage current = response.getMetadata().getUsage();
-            if (current != null && !(current instanceof EmptyUsage)) {
+            if (!(current instanceof EmptyUsage)) {
                 usage = current;
             }
             Generation result = response.getResult();

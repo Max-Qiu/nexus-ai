@@ -209,7 +209,11 @@ data: {"model":"deepseek-flash","finishReason":"STOP","promptTokens":41,"complet
 
 [ChatEvent](../nexus-ai-backend/src/main/java/com/nexus/ai/vo/ChatEvent.java) 定义三种事件。收到 `delta` 追加文本，收到 `done` 检查结束原因和用量，收到 `error` 显示 `message` 并保留已展示的内容。已开始输出后 HTTP 状态可能仍是 200。若连接关闭前未收到结束事件，不能认定回答完整。
 
-### 5. 验证取消
+### 5. 区分正常结束与主动取消
+
+Apifox 收到 `done` 后显示“已断开连接”符合本接口的设计。另一个容易混淆的信号是模型连接上的 `DecompressionException`。Spring AI 2.1.1 读到上游 `[DONE]` 就取消订阅，此时 gzip 尾部可能尚未到达。[ChatConfig](../nexus-ai-backend/src/main/java/com/nexus/ai/config/ChatConfig.java) 只给 DeepSeek 流式调用使用的 WebClient 副本设置 `Accept-Encoding: identity`，同步调用仍走 RestClient。
+
+在 IDEA 运行 `Day04SseTest.disableCompressionOnlyForDeepSeekStream`，在模拟服务的 `LAST_ENCODING.set(...)` 处观察两次请求。同一地址先收到 DeepSeek 的 `identity`，再收到普通 WebClient 的 `gzip`。
 
 优先运行第 4 个本地测试，观察 `ChatService` 打印“对话订阅已取消”以及模拟模型端的 `CANCELLED` 锁存器。手动验证时，在客户端仍接收文本时停止请求。短回答可能已经生成完毕。测试能证明本地 HTTP 链路传递了取消，不能证明真实服务商已停止生成或停止计费。
 
@@ -217,7 +221,9 @@ data: {"model":"deepseek-flash","finishReason":"STOP","promptTokens":41,"complet
 
 <a id="day04-memory"></a>
 
-## 第五阶段 · ChatMemory、Advisor 与多轮对话
+## 第五阶段 · Session Memory 与多轮对话
+
+在 IDEA 中重新加载 [Maven 项目](../nexus-ai-backend/pom.xml)。`spring-ai-session-advisor` 由 Spring AI 2.1.1 BOM 管理，并传递引入 `spring-ai-session`。本实验使用内存仓库，无需启动 MySQL 或 Redis。
 
 ### 1. 看清两层隔离
 
@@ -235,7 +241,7 @@ data: {"model":"deepseek-flash","finishReason":"STOP","promptTokens":41,"complet
 
 ### 2. 在 IDEA 观察真实发送给模拟模型的消息
 
-运行 [Day04SseTest](../nexus-ai-backend/src/test/java/com/nexus/ai/Day04SseTest.java) 的第 7 至 10 个测试。无需真实密钥。先在 `reply(String body)` 读取 `messages` 后打断点，观察发给模拟模型的 JSON。以下是第二次请求的关键内容，系统消息已简写。
+运行 [Day04SseTest](../nexus-ai-backend/src/test/java/com/nexus/ai/Day04SseTest.java) 的第 7 至 11 个测试。无需真实密钥。先在 `reply(String body)` 读取 `messages` 后打断点，观察发给模拟模型的 JSON。以下是第二次请求的关键内容，系统消息已简写。
 
 ```json
 [
@@ -252,13 +258,14 @@ data: {"model":"deepseek-flash","finishReason":"STOP","promptTokens":41,"complet
 | 8 · isolateBrowsersAndConversations | A 切换到退款窗口看不到订单，B 使用相同订单窗口编号也看不到 A 的内容，返回各自窗口仍能追问 |
 | 9 · boundHistoryAndDiscardTruncatedTurn | 第五轮只带第 2 至 4 轮问答。LENGTH 和单轮请求都不会覆盖已有历史 |
 | 10 · discardCancelledAndFailedTurns | 收到一段后取消、上游报错，之后都能从最后一次成功的对话继续 |
+| 11 · rejectConcurrentTurnOnlyInSameWindow | 订单窗口停在首段时，再次提交返回 error，退款窗口仍能收到 done |
 
 ### 3. 跟踪记忆何时读写
 
-1. [ChatSession.turn](../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatSession.java) 读取当前编号最近一次成功的历史，用它初始化本轮的 `MessageWindowChatMemory`。同一窗口生成期间再次提交会返回 error，避免两次追问互相覆盖。
-2. [ChatService.stream](../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatService.java) 为本次请求装配 `MessageChatMemoryAdvisor`，通过 `ChatMemory.CONVERSATION_ID` 告诉 Advisor 使用哪个编号。该参数由框架读取，无需把编号拼进提示词。
-3. Advisor 在模型请求前补入历史并记录当前用户问题，流完成后聚合助手回答。原有 SSE 仍逐段输出，无需再次订阅模型。
-4. 在 `histories.put(...)` 处观察 `memory.get(conversationId)`。仅当收到 done 且结束原因为 STOP 时才保存新窗口。工作副本避免了请求中断后只留下用户问题的情况。
+1. 在 [ChatSession.turn](../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatSession.java) 的 `history.forEach(...)` 处打断点。运行第 7 个测试，第一次看到空列表，第二次看到上一问一答。逐步执行，观察消息如何通过 `appendMessage` 写入本轮独立的内存仓库。
+2. 在 [ChatService.stream](../nexus-ai-backend/src/main/java/com/nexus/ai/service/ChatService.java) 查看 `SessionAdvisors.builder(sessions).build()` 返回的两个 Advisor。`SessionAdvisors.session(conversationId)` 将窗口编号传给它们。省略编号时会直接进入单轮生成分支。
+3. 进入框架的 `SessionMemoryAdvisor.before` 和 `after`，观察前者读取历史并记录用户问题，后者在流完成时记录聚合后的回答。SSE 仍逐段输出，整个过程只订阅一次模型。
+4. 在 `saveCompleteTurn` 的 `histories.put(...)` 处打断点。运行第 9 个测试，第四轮成功时 `messages.size()` 为 8，`start` 为 2，保存最后 6 条。结束原因为 `LENGTH` 时不会进入此方法。第 10 个测试中的取消和异常也不会更新快照。
 
 本实验用 6 条历史消息作为预算，普通一问一答保留最近 3 轮。下一次发送时还会带上系统指令和当前问题，因此模型收到的消息总数可以超过 6。消息长度不固定，按条数限制仍需结合实际 Token 用量评估。
 
@@ -276,7 +283,9 @@ data: {"model":"deepseek-flash","finishReason":"STOP","promptTokens":41,"complet
 
 ## 本地验收记录
 
-在后端目录执行 `mvn spotless:check test`，26 个普通测试全部通过，其中 Day 4 包含 7 个 Reactor 实验和 10 个 SSE 测试。SSE 测试通过两个本机 HTTP 端口验证客户端、WebFlux 和模拟模型之间的数据传递。真实 DeepSeek 集成测试未参与本轮验收。
+在后端目录执行 `mvn -o spotless:check test`，28 个普通测试全部通过，其中 Day 4 包含 7 个 Reactor 实验和 12 个 SSE 测试。SSE 测试通过两个本机 HTTP 端口验证客户端、WebFlux 和模拟模型之间的数据传递。
+
+另行通过 `/api/chat/stream` 发起一次真实 DeepSeek 请求。上游返回 HTTP 200，客户端依次收到 `delta` 和 `done`，结束原因为 STOP，共 38 个 Token。该次运行未出现解压警告。
 
 | 验收项 | [Day04SseTest](../nexus-ai-backend/src/test/java/com/nexus/ai/Day04SseTest.java) 中的证据 |
 | --- | --- |
@@ -285,5 +294,6 @@ data: {"model":"deepseek-flash","finishReason":"STOP","promptTokens":41,"complet
 | 历史隔离 | `isolateBrowsersAndConversations` 对照两个独立 Cookie 环境发往模型的消息。相同编号下 A 只带 A001，B 只带 B002。A 换到另一窗口时没有订单历史。 |
 | 消息预算 | `boundHistoryAndDiscardTruncatedTurn` 验证第五轮只携带第 2 至 4 轮共 6 条历史消息。 |
 | 未完成问答 | `discardCancelledAndFailedTurns` 验证取消和异常之后，追问只带上次成功的问答。 |
+| 窗口并发 | `rejectConcurrentTurnOnlyInSameWindow` 验证同窗口互斥、不同窗口可并行。 |
 
 本次记录覆盖匿名 WebSession 隔离及本地取消传播。账号归属校验、远程服务商是否停止计费不在这组测试的验证范围内。

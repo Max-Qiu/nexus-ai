@@ -108,12 +108,13 @@ class Day04IT {
             responseCount++;
             // 先读取请求级元数据。仅含用量的响应可能没有候选结果，也可能没有正文。
             ChatResponseMetadata metadata = response.getMetadata();
-            if (metadata.getModel() != null && !metadata.getModel().isBlank()) {
-                model = metadata.getModel();
+            String name = metadata.getModel();
+            if (!name.isBlank()) {
+                model = name;
             }
             // 保留最后一份实际用量，跳过框架的空占位，避免重复累加同一次请求的统计。
             Usage current = metadata.getUsage();
-            if (current != null && !(current instanceof EmptyUsage)) {
+            if (!(current instanceof EmptyUsage)) {
                 usage = current;
             }
 

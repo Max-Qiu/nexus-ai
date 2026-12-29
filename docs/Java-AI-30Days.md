@@ -45,7 +45,7 @@
 - [第二阶段实验指南](day4.md#day04-stream)　用 ChatClient 流式调用 DeepSeek，在控制台逐段显示回答。
 - [第三阶段实验指南](day4.md#day04-response)　用同一次流式请求收集回答、模型名称、结束原因、Token 用量和耗时。
 - [第四阶段实验指南](day4.md#day04-sse)　用 WebFlux 提供单轮 SSE 对话接口，验证分段响应、错误和断开连接。
-- [第五阶段实验指南](day4.md#day04-memory)　使用 ChatMemory、Advisor 和 conversationId 实现多轮对话，验证匿名会话隔离与消息窗口。
+- [第五阶段实验指南](day4.md#day04-memory)　使用 Session Memory、SessionAdvisors 和 conversationId 实现多轮对话，验证匿名会话隔离与消息窗口。
 - [x] 实现 SSE 输出与会话隔离，给上下文设消息预算。
 - **验收**　录制一次取消请求，证明两个用户无法读到彼此历史。[本地验收记录](day4.md#day04-verification)
 
