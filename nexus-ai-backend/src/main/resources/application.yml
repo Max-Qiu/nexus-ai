@@ -1,4 +1,11 @@
+server:
+  # 当前接口未接入鉴权，仅允许本机访问。
+  address: 127.0.0.1
+
 spring:
+  profiles:
+    # IDEA 直接启动时加载 application-local.yml，显式指定其他环境时以指定环境为准。
+    default: local
   application:
     name: nexus-ai
   ai:

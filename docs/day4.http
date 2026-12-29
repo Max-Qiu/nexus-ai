@@ -1,0 +1,47 @@
+### 本地校验，预期 HTTP 400，不调用模型
+POST http://127.0.0.1:8080/api/chat/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "message": "  "
+}
+
+### 单轮对话，后端连接真实 DeepSeek 时产生一次计费请求
+POST http://127.0.0.1:8080/api/chat/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "message": "我的订单还没有发货，可以取消吗？"
+}
+
+### 第五阶段 1. 保持 Cookie 自动管理，以下每条真实请求分别计费
+POST http://127.0.0.1:8080/api/chat/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "conversationId": "order-demo",
+  "message": "我的虚构订单号是 A001，请记住这个编号。"
+}
+
+### 第五阶段 2. 同一客户端、同一窗口，预期能从历史中找到 A001
+POST http://127.0.0.1:8080/api/chat/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "conversationId": "order-demo",
+  "message": "我刚才告诉你的订单号是多少？如果没说过，请直接说不知道。"
+}
+
+### 第五阶段 3. 同一客户端、新窗口，预期没有前面两轮的历史
+POST http://127.0.0.1:8080/api/chat/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "conversationId": "refund-demo",
+  "message": "我刚才告诉你的订单号是多少？如果没说过，请直接说不知道。"
+}

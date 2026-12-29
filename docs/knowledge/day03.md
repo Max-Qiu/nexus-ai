@@ -87,4 +87,4 @@ boolean valid = result != null && validator.validate(result).isEmpty();
 
 转换器可以识别 `REFUND`，字段校验也会通过。对照人工标签 `LOGISTICS` 才能发现错分。置信度是模型自评，不能直接当作正确概率。即使分类正确，退款或撤单仍需后端核实权限、订单状态与用户确认。
 
-[上一篇 · HTTP 请求与响应](day02.md) · [回到 30 天计划](../Java-AI-30Days.md)
+[上一篇 · HTTP 请求与响应](day02.md) · [下一篇 · 流式输出与多轮对话](day04.md)
