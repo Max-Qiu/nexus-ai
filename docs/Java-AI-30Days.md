@@ -12,6 +12,8 @@
 
 ### Day 1　[入门参考](https://docs.spring.io/spring-ai/reference/get-started/quickstart.html)
 
+- [知识点 · 消息、Token、上下文与 Spring AI](knowledge/day01.md)
+
 - [x] 了解消息、Token 和上下文。用 Initializr 建 Maven 项目，完成第一次模型请求。[首次调用记录](day1.md)
 - **验收**　保存脱敏请求和回答，写下模型名、耗时和 Token 用量。
 
@@ -19,12 +21,16 @@
 
 ### Day 2　[入门参考](https://docs.spring.io/spring-ai/reference/get-started/quickstart.html)
 
+- [知识点 · HTTP 请求、响应与超时](knowledge/day02.md)
+
 - [x] 用 Java HttpClient 重放昨天的请求，再用 Day 1 的 `Day01IT.firstChat()` 对照 ChatClient 的结果。[IDEA 实战步骤](day2.md)
 - **验收**　能指出消息、用量、结束原因，模拟超时并返回明确错误。
 
 
 
 ### Day 3　[概念参考](https://docs.spring.io/spring-ai/reference/concepts.html)
+
+- [知识点 · 提示词、结构化输出与校验](knowledge/day03.md)
 
 - [x] 做工单分类，映射到 Java record，校验分类枚举和必要字段。[IDEA 实战步骤](day3.md)
 - **验收**　用 10 条合成工单分别统计格式正确数和分类正确数。
