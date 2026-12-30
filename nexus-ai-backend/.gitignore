@@ -1,6 +1,8 @@
 HELP.md
 application-local.yml
 application-local.yaml
+# 保留本机评估记录，避免提交模型回答或被 Maven clean 删除。
+/local-results/
 target/
 /nexus-ai-backend/.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/

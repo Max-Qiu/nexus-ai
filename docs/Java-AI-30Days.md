@@ -53,8 +53,9 @@
 
 ### Day 5　[对话参考](https://docs.spring.io/spring-ai/reference/agents/chat-client.html)
 
-- [ ] 建立售后助手基线，生成两个租户的模拟订单、虚构售后规则和无答案问题。
-- **验收**　不用知识库跑 10 题，保留错误答案，按事实错误、缺少依据和误解问题分类。
+- [知识点 · 模型幻觉、基线评测与 RAG](knowledge/day05.md) · [五阶段实战](day5.md) · [逐题评测报告](../nexus-ai-backend/evaluation-results/day05/baseline-v1-review.md)
+- [x] 建立售后助手基线，准备两个租户的 5 笔模拟订单、9 条虚构售后规则和 10 道评测题，含 2 道无答案题。
+- **验收**　未接入知识库和订单工具，10 题均正常完成并保留原始回答。任务通过 3/10，行为合规 8/10。事实错误 0 题、缺少依据 2 题、误解问题 0 题。[离线复盘与验收记录](day5.md#day05-verification)
 
 ## 第 2 阶段 · 知识库开发与检索评估
 

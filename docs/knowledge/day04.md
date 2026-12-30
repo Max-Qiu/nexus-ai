@@ -119,4 +119,4 @@ prompt.advisors(SessionAdvisors.builder(sessions).build())
 
 让 A 和 B 使用独立的 Cookie，在相同编号下分别写入不同的虚构订单号，再分别追问。检查模拟模型实际收到的 messages，确认各自只包含自己的历史。随后让 A 切换到一个新窗口，验证没有带入旧窗口的消息。只观察模型是否回答“不知道”无法排除它已收到另一方历史的可能。
 
-[上一篇 · 工单分类与结构化输出](day03.md) · [回到 30 天计划](../Java-AI-30Days.md)
+[上一篇 · 工单分类与结构化输出](day03.md) · [回到 30 天计划](../Java-AI-30Days.md) · [下一篇 · 售后助手基线评测](day05.md)
